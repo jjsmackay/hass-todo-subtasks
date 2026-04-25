@@ -69,7 +69,7 @@ A user has a provider integration (e.g. Amazing Marvin) that natively models tas
 
 - **FR-008**: The integration MUST install as a custom component that fully replaces the built-in todo platform while present, and MUST be removable, with stock behavior restored once removed.
 
-- **FR-009**: The integration MUST NOT expose a user-facing setup surface (no config flow, no diagnostics panel, no settings UI). The shadow activates purely from the integration's presence on disk; activation MAY be confirmed by inspecting Home Assistant logs at startup and by the existence of the integration directory under `custom_components/`. The single permitted exception is the deprecation notice described in FR-010.
+- **FR-009**: The integration MUST NOT expose a user-facing setup surface (no config flow, no diagnostics panel, no settings UI, no entry under Settings → Devices & Services). The shadow activates purely from the integration's presence on disk; activation MAY be confirmed by inspecting Home Assistant logs at startup and by the existence of the integration directory under `custom_components/`. The only permitted UI surface is the Repairs notification described in FR-010, and only under the conditions stated there.
 
 - **FR-010**: At integration setup, the integration MUST detect whether the running Home Assistant core already supports a parent reference on todo items natively. If native support is detected, the integration MUST refuse to shadow the core `todo` component, MUST allow the core component to load instead, and MUST emit a Repairs notification informing the user that the integration can now be removed. If native support is not detected, the integration MUST proceed to shadow the core component as normal.
 
@@ -91,7 +91,7 @@ A user has a provider integration (e.g. Amazing Marvin) that natively models tas
 
 - **SC-003**: A consumer integration (the Amazing Marvin integration) can be developed and run against an HA instance with this integration installed, without waiting for any upstream change.
 
-- **SC-004**: The diff implementing the change is small enough (target: 50–80 lines, plus tests) that it can be submitted to `home-assistant/core` substantially as-is once the corresponding architecture discussion is approved.
+- **SC-004**: The diff implementing the change is small enough (target: 50–80 lines, plus tests, measured against the parent-reference-specific delta on top of the current HA core todo platform — not the full `custom_components/todo/` snapshot, which necessarily copies the entire upstream tree) that it can be submitted to `home-assistant/core` substantially as-is once the corresponding architecture discussion is approved.
 
 - **SC-005**: Removing the integration restores stock todo behavior with no residual configuration or state required, beyond per-provider data that the providers themselves manage.
 
