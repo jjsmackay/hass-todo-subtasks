@@ -37,6 +37,7 @@ from .const import (
     ATTR_DUE_DATE,
     ATTR_DUE_DATETIME,
     ATTR_ITEM,
+    ATTR_PARENT_UID,
     ATTR_RENAME,
     ATTR_STATUS,
     DATA_COMPONENT,
@@ -89,6 +90,12 @@ TODO_ITEM_FIELDS = [
         validation=vol.Any(cv.string, None),
         todo_item_field=ATTR_DESCRIPTION,
         required_feature=TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM,
+    ),
+    TodoItemFieldDescription(
+        service_field=ATTR_PARENT_UID,
+        validation=vol.Any(cv.string, None),
+        todo_item_field=ATTR_PARENT_UID,
+        required_feature=TodoListEntityFeature.SET_PARENT_ON_ITEM,
     ),
 ]
 
@@ -231,6 +238,12 @@ class TodoItem:
 
     This field may be set when TodoListEntityFeature.DESCRIPTION is supported by
     the entity.
+    """
+
+    parent_uid: str | None = None
+    """The uid of a parent item in the same list, or None for a top-level item.
+
+    This field may be set when TodoListEntityFeature.SET_PARENT_ON_ITEM is supported.
     """
 
 
