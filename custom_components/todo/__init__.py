@@ -472,9 +472,43 @@ def _find_by_uid_or_summary(
     return None
 
 
+def _would_introduce_cycle(
+    items: list[TodoItem], target_uid: str, candidate_parent_uid: str
+) -> bool:
+    """Return True if making candidate_parent_uid the parent of target_uid creates a cycle.
+
+    Walks the ancestor chain from candidate_parent_uid upward, stopping when a
+    root (parent_uid is None) or a broken link is reached (accept) or when
+    target_uid appears as an ancestor (reject). Bounded by the list size as a
+    guard against malformed state in the provider's data.
+    """
+    uid_to_item = {item.uid: item for item in items if item.uid}
+    current = candidate_parent_uid
+    for _ in range(len(items)):
+        node = uid_to_item.get(current)
+        if node is None:
+            return False  # broken chain — no cycle reachable
+        if node.parent_uid is None:
+            return False  # reached a root — no cycle
+        if node.parent_uid == target_uid:
+            return True  # cycle: target_uid is an ancestor of candidate
+        current = node.parent_uid
+    _LOGGER.warning(
+        "Cycle-detection safety bound exceeded for item %s; rejecting update",
+        target_uid,
+    )
+    return True
+
+
 async def _async_add_todo_item(entity: TodoListEntity, call: ServiceCall) -> None:
     """Add an item to the To-do list."""
     _validate_supported_features(entity.supported_features, call.data)
+    if (parent_uid := call.data.get(ATTR_PARENT_UID)) is not None:
+        if not any(i.uid == parent_uid for i in (entity.todo_items or [])):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="parent_not_found",
+            )
     await entity.async_create_todo_item(
         item=TodoItem(
             summary=call.data["item"],
@@ -500,6 +534,24 @@ async def _async_update_todo_item(entity: TodoListEntity, call: ServiceCall) -> 
         )
 
     _validate_supported_features(entity.supported_features, call.data)
+
+    if ATTR_PARENT_UID in call.data and (parent_uid := call.data[ATTR_PARENT_UID]) is not None:
+        items = entity.todo_items or []
+        if not any(i.uid == parent_uid for i in items):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="parent_not_found",
+            )
+        if parent_uid == found.uid:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="cycle_detected",
+            )
+        if _would_introduce_cycle(items, found.uid, parent_uid):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="cycle_detected",
+            )
 
     # Perform a partial update on the existing entity based on the fields
     # present in the update. This allows explicitly clearing any of the
