@@ -3,12 +3,15 @@
 
 from __future__ import annotations
 
+import ast
 from collections.abc import Callable, Iterable
 import dataclasses
 import datetime
 import logging
+import os
 from typing import Any, final
 
+import homeassistant as _ha_pkg
 from propcache.api import cached_property
 import voluptuous as vol
 
@@ -25,6 +28,7 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_component import EntityComponent
 from homeassistant.helpers.typing import ConfigType
@@ -50,6 +54,71 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 ENTITY_ID_FORMAT = DOMAIN + ".{}"
+
+# ---------------------------------------------------------------------------
+# FR-010: native-support detection (T023)
+# ---------------------------------------------------------------------------
+
+_NATIVE_SUPPORT_CACHE: bool | None = None
+
+
+def _detect_native_support() -> bool:
+    """Return True if HA core's todo component supports parent_uid natively.
+
+    Uses AST inspection of HA's installed source files to bypass the
+    import-shadowing that custom_components/ imposes on the runtime import
+    path. Fail-open (returns False) on any exception so a detection failure
+    never prevents this shadow from loading when it should.
+    """
+    global _NATIVE_SUPPORT_CACHE  # noqa: PLW0603
+    if _NATIVE_SUPPORT_CACHE is not None:
+        return _NATIVE_SUPPORT_CACHE
+    try:
+        _NATIVE_SUPPORT_CACHE = _check_native_support()
+    except Exception:  # noqa: BLE001
+        _NATIVE_SUPPORT_CACHE = False
+    return _NATIVE_SUPPORT_CACHE
+
+
+def _check_native_support() -> bool:
+    """Parse HA core's todo source and check for both target symbols."""
+    ha_todo_dir = os.path.join(os.path.dirname(_ha_pkg.__file__), "components", "todo")
+    init_path = os.path.join(ha_todo_dir, "__init__.py")
+    const_path = os.path.join(ha_todo_dir, "const.py")
+    with open(init_path, encoding="utf-8") as fh:
+        init_tree = ast.parse(fh.read(), filename=init_path)
+    with open(const_path, encoding="utf-8") as fh:
+        const_tree = ast.parse(fh.read(), filename=const_path)
+    return _has_parent_uid_field(init_tree) and _has_set_parent_on_item_flag(const_tree)
+
+
+def _has_parent_uid_field(tree: ast.AST) -> bool:
+    """Return True if TodoItem in the AST has a parent_uid AnnAssign."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and node.name == "TodoItem":
+            for stmt in node.body:
+                if (
+                    isinstance(stmt, ast.AnnAssign)
+                    and isinstance(stmt.target, ast.Name)
+                    and stmt.target.id == "parent_uid"
+                ):
+                    return True
+    return False
+
+
+def _has_set_parent_on_item_flag(tree: ast.AST) -> bool:
+    """Return True if TodoListEntityFeature has a SET_PARENT_ON_ITEM member."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and node.name == "TodoListEntityFeature":
+            for stmt in node.body:
+                target: ast.expr | None = None
+                if isinstance(stmt, ast.Assign) and stmt.targets:
+                    target = stmt.targets[0]
+                elif isinstance(stmt, ast.AnnAssign):
+                    target = stmt.target
+                if isinstance(target, ast.Name) and target.id == "SET_PARENT_ON_ITEM":
+                    return True
+    return False
 PLATFORM_SCHEMA = cv.PLATFORM_SCHEMA
 PLATFORM_SCHEMA_BASE = cv.PLATFORM_SCHEMA_BASE
 SCAN_INTERVAL = datetime.timedelta(seconds=60)
@@ -122,6 +191,22 @@ def _validate_supported_features(
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up Todo entities."""
+    if _detect_native_support():
+        _LOGGER.info(
+            "Home Assistant core now supports parent_uid on todo items natively. "
+            "'Todo (with sub-tasks)' will not shadow the built-in todo component. "
+            "You can safely remove this integration."
+        )
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            "native_support_detected",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="native_support_detected",
+        )
+        return False
+
     component = hass.data[DATA_COMPONENT] = EntityComponent[TodoListEntity](
         _LOGGER, DOMAIN, hass, SCAN_INTERVAL
     )

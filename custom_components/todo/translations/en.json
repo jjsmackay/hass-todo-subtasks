@@ -114,5 +114,11 @@
     "cycle_detected": {
       "message": "The supplied parent_uid would create a cycle (an item cannot be its own ancestor)."
     }
+  },
+  "repairs": {
+    "native_support_detected": {
+      "title": "Todo (with sub-tasks) is no longer needed",
+      "description": "The running Home Assistant release supports the parent reference field on todo items natively. This integration declined to shadow the built-in todo component and the built-in component is now active in its place.\n\nYou can safely remove this integration via HACS (HACS → Integrations → Todo (with sub-tasks) → Remove) or by deleting `custom_components/todo/` from your Home Assistant config directory and restarting."
+    }
   }
 }
