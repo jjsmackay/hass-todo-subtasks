@@ -114,4 +114,4 @@ This is the last phase `/speckit-plan` produces; `/speckit-tasks` and `/speckit-
 
 - [x] Phase 0 — Research ([research.md](research.md))
 - [x] Phase 1 — Design & Contracts ([data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md))
-- [ ] Phase 2 — Implementation Outline (above; awaits `/speckit-tasks` for actionable breakdown)
+- [x] Phase 2 — Implementation complete (T001-T030, T032-T034 done; T031 manual smoke pending)
