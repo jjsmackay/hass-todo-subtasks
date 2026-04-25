@@ -63,14 +63,15 @@ async def test_two_step_cycle_raises(hass):
 
 
 # ---------------------------------------------------------------------------
-# Three-step cycle: A → B → C, then try C → A
+# Three-step cycle: chain reads A → B → C (A's parent is B, B's parent is C,
+# C is root). Setting C's parent to A would close: A → B → C → A.
 # ---------------------------------------------------------------------------
 
 async def test_three_step_cycle_raises(hass):
-    """A → B → C chain; making C point to A creates A → B → C → A."""
-    a = TodoItem(uid="a", summary="A")
-    b = TodoItem(uid="b", summary="B", parent_uid="a")
-    c = TodoItem(uid="c", summary="C", parent_uid="b")
+    """Setting C's parent to A in the chain A → B → C creates a cycle."""
+    a = TodoItem(uid="a", summary="A", parent_uid="b")
+    b = TodoItem(uid="b", summary="B", parent_uid="c")
+    c = TodoItem(uid="c", summary="C")
     entity = _make_entity([a, b, c])
     with pytest.raises(HomeAssistantError) as exc_info:
         await _async_update_todo_item(entity, _make_call({"item": "c", "parent_uid": "a"}))
@@ -137,3 +138,9 @@ def test_cycle_helper_detects_simple_cycle():
     ]
     # Setting target's parent to mid would close: target → mid → target
     assert _would_introduce_cycle(items, "target", "mid") is True
+
+
+def test_cycle_helper_rejects_self_parent_directly():
+    """Helper returns True when candidate_parent_uid equals target_uid."""
+    items = [TodoItem(uid="x", summary="X")]
+    assert _would_introduce_cycle(items, "x", "x") is True

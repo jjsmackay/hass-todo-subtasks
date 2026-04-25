@@ -567,6 +567,8 @@ def _would_introduce_cycle(
     target_uid appears as an ancestor (reject). Bounded by the list size as a
     guard against malformed state in the provider's data.
     """
+    if candidate_parent_uid == target_uid:
+        return True
     uid_to_item = {item.uid: item for item in items if item.uid}
     current = candidate_parent_uid
     for _ in range(len(items)):

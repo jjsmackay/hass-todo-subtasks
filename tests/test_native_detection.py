@@ -22,19 +22,23 @@ from custom_components.todo import (
 import custom_components.todo as todo_module
 
 
+@pytest.fixture(autouse=True)
+def _reset_native_support_cache():
+    """Reset the module-scope detection cache around every test in this file."""
+    todo_module._NATIVE_SUPPORT_CACHE = None
+    yield
+    todo_module._NATIVE_SUPPORT_CACHE = None
+
+
 # ---------------------------------------------------------------------------
 # (a) Returns False against real HA source (no parent_uid yet)
 # ---------------------------------------------------------------------------
 
 def test_detect_native_support_false_on_stock_ha():
     """_detect_native_support returns False on a stock HA install without parent_uid."""
-    # Reset cache so the real detection runs
-    todo_module._NATIVE_SUPPORT_CACHE = None
     result = _detect_native_support()
     # On the test substrate (stock HA), neither symbol should be present yet
     assert result is False
-    # Restore cache to False so subsequent tests don't re-run real detection
-    todo_module._NATIVE_SUPPORT_CACHE = None
 
 
 # ---------------------------------------------------------------------------
@@ -67,13 +71,11 @@ def test_detect_returns_true_for_patched_source(tmp_path):
     (todo_dir / "__init__.py").write_text(_PATCHED_INIT, encoding="utf-8")
     (todo_dir / "const.py").write_text(_PATCHED_CONST, encoding="utf-8")
 
-    todo_module._NATIVE_SUPPORT_CACHE = None
     with patch.object(todo_module, "_ha_pkg") as mock_ha:
         mock_ha.__file__ = str(tmp_path / "__init__.py")
         from custom_components.todo import _check_native_support
         result = _check_native_support()
     assert result is True
-    todo_module._NATIVE_SUPPORT_CACHE = None
 
 
 def test_detect_returns_false_when_only_field_present(tmp_path):
@@ -86,13 +88,11 @@ def test_detect_returns_false_when_only_field_present(tmp_path):
         encoding="utf-8",
     )
 
-    todo_module._NATIVE_SUPPORT_CACHE = None
     with patch.object(todo_module, "_ha_pkg") as mock_ha:
         mock_ha.__file__ = str(tmp_path / "__init__.py")
         from custom_components.todo import _check_native_support
         result = _check_native_support()
     assert result is False
-    todo_module._NATIVE_SUPPORT_CACHE = None
 
 
 def test_detect_returns_false_when_only_flag_present(tmp_path):
@@ -105,24 +105,20 @@ def test_detect_returns_false_when_only_flag_present(tmp_path):
     )
     (todo_dir / "const.py").write_text(_PATCHED_CONST, encoding="utf-8")
 
-    todo_module._NATIVE_SUPPORT_CACHE = None
     with patch.object(todo_module, "_ha_pkg") as mock_ha:
         mock_ha.__file__ = str(tmp_path / "__init__.py")
         from custom_components.todo import _check_native_support
         result = _check_native_support()
     assert result is False
-    todo_module._NATIVE_SUPPORT_CACHE = None
 
 
 def test_detect_returns_false_on_unreadable_file(tmp_path):
     """Fail-open: if source files are missing, returns False."""
-    todo_module._NATIVE_SUPPORT_CACHE = None
     with patch.object(todo_module, "_ha_pkg") as mock_ha:
         mock_ha.__file__ = str(tmp_path / "__init__.py")
         # No files created → FileNotFoundError → fail-open
         result = _detect_native_support()
     assert result is False
-    todo_module._NATIVE_SUPPORT_CACHE = None
 
 
 # ---------------------------------------------------------------------------
@@ -131,7 +127,6 @@ def test_detect_returns_false_on_unreadable_file(tmp_path):
 
 async def test_async_setup_refuses_when_native_detected(hass):
     """async_setup returns False and creates issue when native support detected."""
-    todo_module._NATIVE_SUPPORT_CACHE = None
     with (
         patch.object(todo_module, "_detect_native_support", return_value=True),
         patch("custom_components.todo.ir.async_create_issue") as mock_issue,
@@ -140,9 +135,10 @@ async def test_async_setup_refuses_when_native_detected(hass):
 
     assert result is False
     mock_issue.assert_called_once()
-    call_kwargs = mock_issue.call_args.kwargs
-    assert call_kwargs.get("issue_id") == "native_support_detected"
-    todo_module._NATIVE_SUPPORT_CACHE = None
+    call_args = mock_issue.call_args
+    # issue_id may be passed positionally (3rd arg) or as kwarg
+    issue_id = call_args.kwargs.get("issue_id") or (call_args.args[2] if len(call_args.args) > 2 else None)
+    assert issue_id == "native_support_detected"
 
 
 # ---------------------------------------------------------------------------
@@ -151,7 +147,6 @@ async def test_async_setup_refuses_when_native_detected(hass):
 
 async def test_async_setup_proceeds_when_native_not_detected(hass):
     """async_setup returns True and registers services when detection returns False."""
-    todo_module._NATIVE_SUPPORT_CACHE = None
     with (
         patch.object(todo_module, "_detect_native_support", return_value=False),
         patch("custom_components.todo.ir.async_create_issue") as mock_issue,
@@ -160,4 +155,3 @@ async def test_async_setup_proceeds_when_native_not_detected(hass):
 
     assert result is True
     mock_issue.assert_not_called()
-    todo_module._NATIVE_SUPPORT_CACHE = None

@@ -105,9 +105,7 @@
     },
     "update_field_not_supported": {
       "message": "Entity does not support setting field: {service_field}"
-    }
-  },
-  "errors": {
+    },
     "parent_not_found": {
       "message": "The supplied parent_uid does not match any item in this list."
     },
