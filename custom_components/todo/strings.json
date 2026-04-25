@@ -35,6 +35,10 @@
         "description": {
           "name": "Description",
           "description": "A more complete description of the to-do item than provided by the item name."
+        },
+        "parent_uid": {
+          "name": "Parent UID",
+          "description": "Optional uid of the parent item in the same list. Omit or set to null for a top-level item."
         }
       }
     },
@@ -65,6 +69,10 @@
         "description": {
           "name": "Description",
           "description": "A more complete description of the to-do item than provided by the item name."
+        },
+        "parent_uid": {
+          "name": "Parent UID",
+          "description": "Optional uid of the parent item in the same list. Omit or set to null to clear or preserve the existing parent reference."
         }
       }
     },
@@ -97,6 +105,14 @@
     },
     "update_field_not_supported": {
       "message": "Entity does not support setting field: {service_field}"
+    }
+  },
+  "errors": {
+    "parent_not_found": {
+      "message": "The supplied parent_uid does not match any item in this list."
+    },
+    "cycle_detected": {
+      "message": "The supplied parent_uid would create a cycle (an item cannot be its own ancestor)."
     }
   }
 }

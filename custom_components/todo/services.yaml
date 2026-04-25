@@ -47,6 +47,13 @@ add_item:
       example: "A more complete description of the to-do item than that provided by the summary."
       selector:
         text:
+    parent_uid:
+      filter:
+        supported_features:
+          - todo.TodoListEntityFeature.SET_PARENT_ON_ITEM
+      example: "abc123"
+      selector:
+        text:
 
 update_item:
   target:
@@ -91,6 +98,13 @@ update_item:
         supported_features:
           - todo.TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM
       example: "A more complete description of the to-do item than that provided by the summary."
+      selector:
+        text:
+    parent_uid:
+      filter:
+        supported_features:
+          - todo.TodoListEntityFeature.SET_PARENT_ON_ITEM
+      example: "abc123"
       selector:
         text:
 
