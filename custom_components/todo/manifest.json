@@ -1,0 +1,11 @@
+{
+  "domain": "todo",
+  "name": "Todo (with sub-tasks)",
+  "version": "0.1.0",
+  "codeowners": ["@jjsmackay"],
+  "dependencies": ["http"],
+  "documentation": "https://github.com/jjsmackay/hass-todo-subtasks",
+  "issue_tracker": "https://github.com/jjsmackay/hass-todo-subtasks/issues",
+  "integration_type": "entity",
+  "quality_scale": "internal"
+}
